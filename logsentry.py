@@ -36,7 +36,7 @@ import time
 from collections import OrderedDict, deque
 from contextlib import nullcontext
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import (
@@ -874,15 +874,27 @@ ALERT_COLUMNS = ("time", "ip", "user", "count", "rule", "severity",
 
 
 def export_alerts(alerts: Iterable[Alert], directory: Path) -> Tuple[Path, Path]:
-    """Write ``alerts.csv`` and ``alerts.json`` into *directory*."""
+    """Write timestamped alerts CSV and JSON files into directory."""
     rows = [alert.as_dict() for alert in alerts]
     buffer = io.StringIO()
     writer = csv.DictWriter(buffer, fieldnames=ALERT_COLUMNS)
     writer.writeheader()
     writer.writerows([{k: csv_safe(v) for k, v in row.items()} for row in rows])
-    csv_path, json_path = directory / "alerts.csv", directory / "alerts.json"
+
+    timestamp = datetime.now().astimezone().strftime("%Y%m%d_%H%M%S_%f")
+
+    csv_path = directory / f"alerts_{timestamp}.csv"
+    json_path = directory / f"alerts_{timestamp}.json"
+
+    suffix = 1
+    while csv_path.exists() or json_path.exists():
+        csv_path = directory / f"alerts_{timestamp}_{suffix}.csv"
+        json_path = directory / f"alerts_{timestamp}_{suffix}.json"
+        suffix += 1
+
     _write_atomic(csv_path, buffer.getvalue())
     _write_atomic(json_path, json.dumps(rows, indent=2) + "\n")
+
     return csv_path, json_path
 
 

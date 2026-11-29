@@ -1,0 +1,32 @@
+Nov 30 09:00:01 demo-vm sshd[2101]: Server listening on 0.0.0.0 port 22.
+Nov 30 09:01:10 demo-vm sshd[2102]: Failed password for admin from 203.0.113.10 port 51001 ssh2
+Nov 30 09:01:22 demo-vm sshd[2103]: Failed password for admin from 203.0.113.10 port 51002 ssh2
+Nov 30 09:01:34 demo-vm sshd[2104]: Failed password for admin from 203.0.113.10 port 51003 ssh2
+Nov 30 09:01:46 demo-vm sshd[2105]: Failed password for admin from 203.0.113.10 port 51004 ssh2
+Nov 30 09:01:58 demo-vm sshd[2106]: Failed password for admin from 203.0.113.10 port 51005 ssh2
+Nov 30 09:02:15 demo-vm sshd[2107]: Accepted password for admin from 203.0.113.10 port 51006 ssh2
+Nov 30 09:05:01 demo-vm sshd[2201]: Failed password for root from 198.51.100.20 port 52001 ssh2
+Nov 30 09:05:12 demo-vm sshd[2202]: Failed password for deploy from 198.51.100.20 port 52002 ssh2
+Nov 30 09:05:23 demo-vm sshd[2203]: Failed password for backup from 198.51.100.20 port 52003 ssh2
+Nov 30 09:05:34 demo-vm sshd[2204]: Failed password for test from 198.51.100.20 port 52004 ssh2
+Nov 30 09:05:45 demo-vm sshd[2205]: Failed password for guest from 198.51.100.20 port 52005 ssh2
+Nov 30 09:05:56 demo-vm sshd[2206]: Failed password for postgres from 198.51.100.20 port 52006 ssh2
+Nov 30 09:10:01 demo-vm sshd[2301]: Invalid user oracle from 192.0.2.30 port 53001
+Nov 30 09:10:01 demo-vm sshd[2301]: Failed password for invalid user oracle from 192.0.2.30 port 53001 ssh2
+Nov 30 09:10:12 demo-vm sshd[2302]: Invalid user manager from 192.0.2.30 port 53002
+Nov 30 09:10:12 demo-vm sshd[2302]: Failed password for invalid user manager from 192.0.2.30 port 53002 ssh2
+Nov 30 09:10:23 demo-vm sshd[2303]: Invalid user support from 192.0.2.30 port 53003
+Nov 30 09:10:23 demo-vm sshd[2303]: Failed password for invalid user support from 192.0.2.30 port 53003 ssh2
+Nov 30 09:10:34 demo-vm sshd[2304]: Invalid user www-data from 192.0.2.30 port 53004
+Nov 30 09:10:34 demo-vm sshd[2304]: Failed password for invalid user www-data from 192.0.2.30 port 53004 ssh2
+Nov 30 09:10:45 demo-vm sshd[2305]: Invalid user git from 192.0.2.30 port 53005
+Nov 30 09:10:45 demo-vm sshd[2305]: Failed password for invalid user git from 192.0.2.30 port 53005 ssh2
+Nov 30 09:15:01 demo-vm sshd[2401]: Failed password for operator from 203.0.113.41 port 54001 ssh2
+Nov 30 09:15:12 demo-vm sshd[2402]: Failed password for operator from 203.0.113.42 port 54002 ssh2
+Nov 30 09:15:23 demo-vm sshd[2403]: Failed password for operator from 203.0.113.43 port 54003 ssh2
+Nov 30 09:15:34 demo-vm sshd[2404]: Failed password for operator from 203.0.113.44 port 54004 ssh2
+Nov 30 09:15:45 demo-vm sshd[2405]: Failed password for operator from 203.0.113.45 port 54005 ssh2
+Nov 30 09:15:56 demo-vm sshd[2406]: Failed password for operator from 203.0.113.46 port 54006 ssh2
+Nov 30 09:20:01 demo-vm sshd-session[2501]: Accepted publickey for deploy from 198.51.100.50 port 55001 ssh2: ED25519 SHA256:EXAMPLEFINGERPRINT
+Nov 30 09:21:14 demo-vm sshd[2502]: Failed password for invalid user demo from 192.0.2.99 port 55002 ssh2
+Nov 30 09:22:30 demo-vm sshd[2503]: Connection closed by authenticating user deploy 198.51.100.50 port 55003 [preauth]

@@ -365,6 +365,26 @@ class ExportTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             resolve_export_format(Path("a.txt"), None)
 
+    def test_multiple_scans_preserve_previous_alerts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output_dir = Path(directory) / "reports"
+    
+            first_csv, first_json = export_alerts([self.ALERT], output_dir)
+            second_csv, second_json = export_alerts([], output_dir)
+    
+            self.assertNotEqual(first_csv, second_csv)
+            self.assertNotEqual(first_json, second_json)
+    
+            self.assertTrue(first_csv.exists())
+            self.assertTrue(first_json.exists())
+            self.assertTrue(second_csv.exists())
+            self.assertTrue(second_json.exists())
+    
+            self.assertEqual(len(list(output_dir.glob("alerts_*.csv"))), 2)
+            self.assertEqual(len(list(output_dir.glob("alerts_*.json"))), 2)
+
+
+
 
 class FollowTests(unittest.TestCase):
     def test_new_lines_are_delivered_and_partial_lines_wait(self):
@@ -480,7 +500,10 @@ class CliTests(unittest.TestCase):
             for text in ("Summary", "User analysis", "BRUTE_FORCE", "Alert summary",
                          "Saved alerts"):
                 self.assertIn(text, out)
-            self.assertTrue((Path(directory) / "r" / "alerts.csv").exists())
+            reports_dir = Path(directory) / "r"
+
+            self.assertEqual(len(list(reports_dir.glob("alerts_*.csv"))), 1)
+            self.assertEqual(len(list(reports_dir.glob("alerts_*.json"))), 1)
             full = json.loads((Path(directory) / "full.json").read_text(encoding="utf-8"))
             self.assertEqual(full["alerts"][0]["ip"], "203.0.113.5")
 
