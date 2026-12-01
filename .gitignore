@@ -22,3 +22,12 @@ htmlcov/
 build/
 dist/
 *.egg-info/
+
+# Generated CLI alert reports (created by --alerts-dir)
+reports/
+
+# Streamlit local state / cache
+.streamlit/
+
+# Documentation screenshots are intentionally committed under docs/screenshots/;
+# keep them out of this ignore list.

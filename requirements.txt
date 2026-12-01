@@ -1,0 +1,5 @@
+# Dashboard dependencies (Week 4). The core `logsentry.py` engine remains
+# Python-standard-library-only.
+streamlit>=1.35,<2.0
+pandas>=2.0,<4.0
+altair>=5.0,<7.0

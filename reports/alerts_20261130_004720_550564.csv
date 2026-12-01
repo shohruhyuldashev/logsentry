@@ -1,6 +1,0 @@
-time,ip,user,count,rule,severity,window_minutes,detail
-Nov 30 09:01:58,203.0.113.10,admin,5,BRUTE_FORCE,CRITICAL,15,Repeated failures against one account from one source IP.
-Nov 30 09:02:15,203.0.113.10,admin,5,SUCCESS_AFTER_FAILURES,HIGH,15,Successful login followed repeated failures for the same account and source IP.
-Nov 30 09:05:56,198.51.100.20,*,6,PASSWORD_SPRAY,HIGH,15,One source IP failed against many different accounts.
-Nov 30 09:10:45,192.0.2.30,*,5,USERNAME_ENUMERATION,MEDIUM,15,One source IP attempted many nonexistent usernames.
-Nov 30 09:15:56,*,operator,6,DISTRIBUTED_ATTACK,HIGH,15,One account received failures from many different source IPs.

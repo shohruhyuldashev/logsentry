@@ -94,7 +94,12 @@ class Event(NamedTuple):
 
 @dataclass(frozen=True)
 class Alert:
-    """One detection result."""
+    """One detection result.
+
+    ``ts`` holds the event's comparable seconds for correct chronological
+    sorting by UIs; it is intentionally omitted from :meth:`as_dict` so the
+    CLI's CSV/JSON export stays unchanged.
+    """
 
     rule: str
     severity: str
@@ -104,6 +109,7 @@ class Alert:
     count: int
     window_minutes: int
     detail: str
+    ts: int = 0
 
     def as_dict(self) -> Dict[str, Any]:
         return {
@@ -557,7 +563,7 @@ class Detector:
         self._last_alert[key] = event.ts
         severity, detail = RULES[rule]
         out.append(Alert(rule, severity, event.timestamp, ip, user, count,
-                         self._t.window_minutes, detail))
+                         self._t.window_minutes, detail, event.ts))
 
     def _sweep(self, now: int) -> None:
         for pair in [p for p, q in self._pair_failures.items()
@@ -677,16 +683,25 @@ class Stats:
 
 
 class Analyzer:
-    """parse -> order guard -> duplicate filter -> stats -> detector."""
+    """parse -> order guard -> duplicate filter -> stats -> detector.
+
+    ``on_event``, if provided, is called once per *accepted* event — after the
+    order guard clamps the timestamp and after the duplicate filter drops the
+    second line of an ``Invalid user`` pair, so the callback observes exactly
+    the events that are counted.  This lets a UI build charts that agree with
+    the KPI numbers without running a second parser.
+    """
 
     def __init__(self, thresholds: Thresholds, log_format: str = "auto",
                  year: Optional[int] = None, today: Optional[date] = None,
-                 verbose: Optional[Callable[[str], None]] = None) -> None:
+                 verbose: Optional[Callable[[str], None]] = None,
+                 on_event: Optional[Callable[[Event], None]] = None) -> None:
         self.thresholds = thresholds
         self._parser = LogParser(log_format, year, today)
         self._duplicates = DuplicateFilter()
         self._detector = Detector(thresholds)
         self._verbose = verbose
+        self._on_event = on_event
         self._last_ts: Optional[int] = None
         self.stats = Stats()
         self.alerts: List[Alert] = []
@@ -717,6 +732,8 @@ class Analyzer:
             self._verbose(f"PARSED line {self.total_lines}: {event.timestamp} "
                           f"user={safe(event.user)} ip={event.ip} status={event.status}")
         self.stats.add(event)
+        if self._on_event is not None:
+            self._on_event(event)
         if len(self.preview) < PREVIEW_LINES:
             self.preview.append(event)
         alerts = self._detector.feed(event)
