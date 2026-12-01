@@ -690,6 +690,13 @@ class Analyzer:
     second line of an ``Invalid user`` pair, so the callback observes exactly
     the events that are counted.  This lets a UI build charts that agree with
     the KPI numbers without running a second parser.
+
+    The callback is an observer, never part of the pipeline: if it raises, the
+    exception is recorded (see ``callback_errors`` / ``callback_error_types``)
+    and processing continues — statistics and detection are never skipped, and
+    later callbacks still run.  Only the exception *type name* is recorded, so
+    a callback bug is observable without leaking attacker-controlled log
+    content (usernames, IPs, timestamps).
     """
 
     def __init__(self, thresholds: Thresholds, log_format: str = "auto",
@@ -707,6 +714,8 @@ class Analyzer:
         self.alerts: List[Alert] = []
         self.preview: List[Event] = []
         self.total_lines = self.skipped = self.merged = self.out_of_order = 0
+        self.callback_errors: int = 0
+        self.callback_error_types: List[str] = []
 
     def feed_line(self, line: str) -> List[Alert]:
         """Process one raw line and return any alerts it triggered."""
@@ -733,7 +742,14 @@ class Analyzer:
                           f"user={safe(event.user)} ip={event.ip} status={event.status}")
         self.stats.add(event)
         if self._on_event is not None:
-            self._on_event(event)
+            try:
+                self._on_event(event)
+            except Exception as exc:
+                # A callback bug is recorded (type name only, so log content is
+                # never echoed) and must not interrupt the detection pipeline.
+                self.callback_errors += 1
+                if len(self.callback_error_types) < 8:
+                    self.callback_error_types.append(type(exc).__name__)
         if len(self.preview) < PREVIEW_LINES:
             self.preview.append(event)
         alerts = self._detector.feed(event)
