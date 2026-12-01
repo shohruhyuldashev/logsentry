@@ -143,7 +143,7 @@ def failed_logins_by_minute(
 ) -> List[Tuple[str, int]]:
     """Return chronological ``(minute-label, failed-count)`` rows.
 
-    Kept for backward compatibility with earlier Week 4 code and tests.  It now
+    Kept for backward compatibility with earlier dashboard code and tests.  It now
     routes the raw lines through :class:`Analyzer` (with an ``on_event``
     callback) so it shares the exact parse / clamp / duplicate-filter semantics
     of the CLI instead of re-implementing them.

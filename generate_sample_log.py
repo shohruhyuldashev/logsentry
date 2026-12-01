@@ -33,9 +33,9 @@ def main() -> None:
 
     for index in range(VALID_LINE_COUNT):
         if 400 <= index < 408:
-            # Eight failures in 105 seconds.  This is an intentional Week 2
-            # test case: a threshold of five in two minutes fires on event 5,
-            # and the source IP also stands out in the Top 5 IP report.
+            # Eight failures in 105 seconds.  This is an intentional test case:
+            # a threshold of five in two minutes fires on event 5, and the
+            # source IP also stands out in the Top 5 IP report.
             current += timedelta(seconds=15)
             pid = random.randint(1200, 1299)
             valid_lines.append(

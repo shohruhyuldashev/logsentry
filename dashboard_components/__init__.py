@@ -1,4 +1,4 @@
-"""Streamlit UI components for the LogSentry Week 4 dashboard.
+"""Streamlit UI components for the LogSentry dashboard.
 
 Each module renders one dashboard section.  Pure logic (IP classification,
 timeline aggregation, report generation, validation, exports) lives in the

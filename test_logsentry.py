@@ -516,7 +516,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertNotIn("\x1b", out)
 
-    def test_sample_week2_demo_still_works(self):
+    def test_sample_demo_still_works(self):
         sample = Path(logsentry.__file__).with_name("sample_auth.log")
         code, out, _ = run_cli(str(sample), "--window-minutes", "2",
                                "--brute-force-threshold", "5", "--spray-threshold", "8",

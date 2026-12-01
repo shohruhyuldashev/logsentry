@@ -1,4 +1,4 @@
-"""Week 4 integration tests; run from the repository root."""
+"""Dashboard integration tests; run from the repository root."""
 import unittest
 from datetime import date
 from pathlib import Path
@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent
 SAMPLE = ROOT / "sample_syslog_auth.log"
 
 
-class Week4IntegrationTests(unittest.TestCase):
+class DashboardIntegrationTests(unittest.TestCase):
     def setUp(self):
         self.lines = SAMPLE.read_text(encoding="utf-8").splitlines()
 

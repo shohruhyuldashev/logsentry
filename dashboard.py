@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LogSentry — SSH authentication monitoring dashboard (SkillMe Week 4).
+"""LogSentry — SSH authentication monitoring dashboard.
 
 Run with ``streamlit run dashboard.py``.
 

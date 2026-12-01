@@ -1,4 +1,4 @@
-"""Pure-logic helpers for the LogSentry Week 4 dashboard.
+"""Pure-logic helpers for the LogSentry dashboard.
 
 No Streamlit imports live here: everything in this package is plain Python so
 it can be unit-tested directly and reused by the CLI or future frontends.

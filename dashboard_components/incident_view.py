@@ -34,7 +34,7 @@ def render_incident(
 
     # Optional analysis package: full result as JSON (no raw logs).
     package = {
-        "generator": "LogSentry Week 4 dashboard",
+        "generator": "LogSentry dashboard",
         "meta": {k: v for k, v in meta.items() if k != "thresholds"},
         "thresholds": meta.get("thresholds", {}),
         "summary": result["summary"],

@@ -40,5 +40,5 @@ def render_sample_picker() -> str:
         options=options,
         format_func=lambda name: labels[name],
         index=None,
-        help="Clearly-labelled synthetic data for demo and evaluation.",
+        help="Clearly-labelled synthetic data for demos.",
     )

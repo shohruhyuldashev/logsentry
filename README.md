@@ -1,134 +1,163 @@
-# LogSentry — SSH Authentication Monitoring & Brute-force Detection
+# LogSentry — SSH Authentication Log Analyzer & Security Monitoring Dashboard
 
-LogSentry analyses Linux SSH authentication logs, summarises login activity and
-detects attacks with sliding time windows. The core engine is a single Python
-file using only the standard library (Python 3.8+); Week 4 adds a professional
-Streamlit security-analytics dashboard on top of it.
-
-Built for the **SkillMe Cybersecurity Virtual Internship**:
-
-- **Week 2** — repeated failed-login detection.
-- **Week 3** — real log formats (syslog / RFC3339), alert reports (CSV/JSON).
-- **Week 4** — SOC-style dashboard, IP intelligence, incident summary.
-
-> **Ethical use:** analyse only logs you own or are explicitly authorised to
-> review. The bundled samples contain fictional accounts and documentation or
-> private IP addresses only. Do not commit real usernames, hostnames, public IP
-> addresses, tokens or other personal data.
+LogSentry is a self-hosted tool that reads Linux SSH authentication logs, turns
+them into structured security intelligence, and detects credential-based attacks
+with sliding time windows. It ships as a fast, standard-library-only **CLI** and
+an interactive **Streamlit dashboard** — both driven by the same detection
+engine.
 
 ---
 
-## Problem statement
+## Overview
 
-Linux hosts routinely log SSH authentication attempts to `/var/log/auth.log`
-(and its rotated `.gz` archives). A single exposed host can receive hundreds of
-automated login probes a day. Reading that log by hand is slow and error-prone;
-an analyst needs a tool that can:
+Exposed Linux hosts routinely receive hundreds of automated SSH login probes a
+day, logged to `/var/log/auth.log` and its rotated `.gz` archives. Reading that
+log by hand is slow and error-prone. LogSentry addresses this by:
 
-1. Parse real-world log formats (project / syslog / RFC3339) and tolerate
-   malformed or hostile lines,
-2. Detect brute force, password spraying, distributed attacks, username
-   enumeration and success-after-failures sequences,
-3. Present the result as readable security intelligence — metrics, timelines,
-   IP/account tables and an incident summary.
+- **Parsing** real-world SSH log formats and tolerating malformed or hostile lines.
+- **Detecting** brute force, password spraying, distributed attacks, username
+  enumeration, and success-after-failures sequences.
+- **Reporting** the result as readable analytics — summary statistics, timelines,
+  per-IP and per-user tables, and a downloadable incident summary.
 
-LogSentry solves the first two in a streaming, bounded-memory CLI and the third
-in a self-hosted dashboard.
+Both interfaces share one analysis pipeline, so the numbers on screen always
+agree with the command-line output.
 
 ---
 
-## Features
+## Key Features
 
-### CLI engine (`logsentry.py`)
+### Log Processing
+- SSH authentication log parsing (OpenSSH `sshd` and `sshd-session`).
+- Project, syslog and RFC3339 formats, with automatic per-line detection.
+- IPv4 and IPv6 normalization (IPv4-mapped IPv6 collapses to IPv4).
+- Invalid-user duplicate filtering (sshd logs two lines per unknown account).
+- `.gz` and stdin input, plus `--follow` continuous monitoring.
+- Robust handling of malformed, oversized and hostile lines.
 
-- Parses **project**, **syslog** and **RFC3339** logs, with automatic format
-  detection per line.
-- Handles IPv4/IPv6 (IPv4-mapped IPv6 collapses to IPv4), `sshd-session`
-  (OpenSSH 9.8+), and every SSH auth method.
-- Merges sshd's duplicate `Invalid user` / `Failed password` pair into one event.
-- Sliding-window detectors with cooldown: `BRUTE_FORCE`, `PASSWORD_SPRAY`,
-  `DISTRIBUTED_ATTACK`, `USERNAME_ENUMERATION`, `SUCCESS_AFTER_FAILURES`.
-- CSV and JSON alert/report exports with spreadsheet-formula-injection safety.
-- `.gz` and stdin input, `--follow` (tail-style live monitoring), bounded memory.
+### Threat Detection
+- **Brute force** — repeated failures against one account from one source.
+- **Password spray** — one source failing against many accounts.
+- **Distributed attack** — one account failing from many sources.
+- **Username enumeration** — one source probing many nonexistent usernames.
+- **Success after failures** — a login succeeding after repeated failures.
 
-### Dashboard (Week 4)
+### Security Analytics
+- Authentication statistics and an accounting invariant check.
+- Failed-vs-successful login timeline with switchable time aggregation.
+- Source-IP intelligence with accurate address classification.
+- Per-user analytics (attempts, success rate, unique IPs).
+- Alert severity and per-rule distribution.
+- Evidence-based attack-pattern insights.
 
-- **Upload validation** — size, encoding, binary detection, corrupt-gzip and
-  decompression-bomb protection; uploaded logs are never written to disk.
-- **Executive summary** — KPI cards for lines, parsed events, successful/failed
-  logins, invalid-user attempts, alerts, unique IPs/accounts, skipped/merged.
-- **Authentication timeline** — failed vs successful logins with automatic or
-  manual time aggregation (1 min / 5 min / 15 min / 1 h), Altair tooltips.
-- **Detection analytics** — per-rule overview, alerts-by-severity, alerts-by-rule
-  and alert distribution over time.
-- **IP intelligence** — accurate IP classification (RFC1918, public, loopback,
-  link-local, multicast, reserved, documentation/testing, CGNAT, benchmark) and a
-  transparent, evidence-based risk indicator.
-- **User analytics** — per-account attempts, success rate, unique IPs, search and
-  privileged-account flagging.
-- **Alerts explorer** — filters (severity, rule, IP, username), timestamp sorting,
-  row drill-down, and CSV/JSON export.
-- **Incident summary** — a Markdown incident report generated dynamically from the
-  analysed data (never fabricated), downloadable alongside an analysis JSON.
-- **Bundled training samples** — one-click demo loading of synthetic data.
+### Reporting
+- CSV and JSON alert/report exports.
+- Spreadsheet formula-injection protection on CSV output.
+- Dynamic incident summary with defensive recommendations.
+- Terminal-safe output (control characters and bidi overrides neutralized).
 
----
-
-## Architecture overview
-
-```
-                    ┌──────────────────────────────────────────────┐
- raw log ─────────► │  logsentry.py (streaming pipeline)           │
- (.log/.gz/stdin)   │  parse → order guard → duplicate filter      │
-                    │  → stats → sliding-window detectors          │
-                    └──────────────┬───────────────────────────────┘
-                                   │ one Analyzer pass = single source of truth
-                                   ▼
-                    ┌──────────────────────────────────────────────┐
-                    │  dashboard.py (Streamlit)                    │
-                    │  KPIs · timeline · detection · IP · users    │
-                    │  alerts · incident summary (all read the     │
-                    │  same result + accepted-event list)          │
-                    └──────────────────────────────────────────────┘
-```
-
-The dashboard does **not** re-parse the log with a second parser. It runs one
-`Analyzer` pass and collects the accepted events via an `on_event` callback, so
-the timeline and every KPI agree with the alert table. The accounting invariant
-
-```
-parsed_entries + merged_duplicate_lines + skipped_lines = total_lines
-```
-
-is asserted in the UI and tested.
+### Dashboard
+- Interactive Streamlit interface with a dark, analyst-focused theme.
+- Upload validation (size, encoding, binary, gzip and decompression-bomb checks).
+- Configurable detection window and thresholds.
+- Interactive Altair visualizations with tooltips.
+- Investigation filters and per-IP / per-user drill-down.
+- Bundled synthetic training samples for one-click exploration.
 
 ---
 
-## Repository structure
+## Screenshots
 
+The following screenshots are from the live dashboard analyzing the bundled
+`sample_syslog_auth.log` training sample.
+
+**Dashboard overview**
+
+![Dashboard overview](docs/screenshots/dashboard-overview.png)
+
+**Authentication activity timeline**
+
+![Authentication timeline](docs/screenshots/authentication-timeline.png)
+
+**Attack detection analytics**
+
+![Detection analytics — rules and severity](docs/screenshots/detection-analytics-part1.png)
+
+![Detection analytics — alert distribution](docs/screenshots/detection-analytics-part2.png)
+
+**Flagged source IP intelligence**
+
+![IP intelligence](docs/screenshots/ip-intelligence.png)
+
+**User authentication analytics**
+
+![User analytics](docs/screenshots/user-analytics.png)
+
+**Security alerts explorer**
+
+![Security alerts](docs/screenshots/security-alerts.png)
+
+**Incident summary**
+
+![Incident summary](docs/screenshots/incident-summary.png)
+
+---
+
+## Architecture
+
+LogSentry processes every line through a single streaming pipeline:
+
+```text
+SSH Authentication Logs (.log / .gz / stdin)
+            │
+            ▼
+     Input Validation (size, encoding, gzip)
+            │
+            ▼
+     Log Parser (project / syslog / RFC3339)
+            │
+            ▼
+     Timestamp Normalization + order guard
+            │
+            ▼
+     Duplicate Filtering (Invalid-user pairs)
+            │
+            ▼
+     Statistics Collection (per-user / per-IP)
+            │
+            ▼
+     Detection Engine (sliding windows)
+            │
+            ▼
+     Security Alerts (CSV / JSON)
+            │
+            ▼
+     Analytics & Reporting (CLI tables / dashboard)
 ```
-logsentry/
-├── logsentry.py                 # core streaming engine (stdlib only)
-├── test_logsentry.py            # Week 2/3 regression suite (59 tests)
-├── generate_sample_log.py       # reproducible sample generator
-├── sample_auth.log              # 1,000-line project-format sample
-├── sample_syslog_auth.log       # compact 5-scenario syslog sample
-│
-├── dashboard.py                 # Streamlit app (Week 4)
-├── dashboard_components/        # Streamlit UI sections (theme, KPIs, …)
-├── dashboard_utils/             # pure logic (IP class, timeline, report, …)
-├── test_dashboard.py            # Week 4 integration tests
-├── test_ip_classifier.py        # IP classification tests
-├── test_timeline.py             # timeline + event-callback tests
-├── test_incident_report.py      # incident-report tests
-├── test_dashboard_data.py       # data processing / validation / export tests
-│
-├── INCIDENT.md                  # sample incident summary
-├── docs/                        # demo script, LinkedIn caption, screenshots
-├── requirements.txt             # dashboard dependencies
-├── reports/                     # CLI alert output (git-ignored)
-└── .gitignore
-```
+
+The CLI (`logsentry.py`) and the Streamlit dashboard reuse the **same**
+`Analyzer` class. The dashboard runs one analysis pass and collects the accepted
+events through an observer callback, so the KPIs, timeline, alert table and
+incident summary all derive from a single source of truth rather than a second
+parser. The engine is amortized O(1) per event and bounded-memory, which makes
+`--follow` safe to run for days.
+
+---
+
+## Detection Rules
+
+| Rule | Severity | Trigger |
+| --- | --- | --- |
+| `BRUTE_FORCE` | CRITICAL | N failures from one IP against one account inside the window. |
+| `PASSWORD_SPRAY` | HIGH | One IP fails against N different accounts. |
+| `DISTRIBUTED_ATTACK` | HIGH | One account receives failures from N different IPs. |
+| `USERNAME_ENUMERATION` | MEDIUM | One IP tries N different nonexistent usernames. |
+| `SUCCESS_AFTER_FAILURES` | HIGH | A success follows repeated failures for the same IP + account. |
+
+The same profile alerts again only after a cooldown, so a long attack yields one
+alert per period instead of thousands. sshd writes two lines for one attempt on
+an unknown account (`Invalid user X` and `Failed password for invalid user X`);
+LogSentry merges them so the attempt is counted once.
 
 ---
 
@@ -136,76 +165,79 @@ logsentry/
 
 ### CLI (standard library only)
 
+The CLI requires Python 3.8+ and has **no third-party dependencies**.
+
 ```bash
 git clone https://github.com/shohruhyuldashev/logsentry.git
 cd logsentry
-python3 logsentry.py                    # analyses bundled sample_auth.log
-python3 -m unittest -v                  # run the full test suite
+python3 logsentry.py            # analyzes the bundled sample_auth.log
 ```
 
-### Dashboard (Week 4)
+### Dashboard
 
-The dashboard adds Streamlit, pandas and Altair. Use a virtual environment to
-keep it separate from the standard-library CLI:
+The dashboard adds Streamlit, pandas and Altair. Install them in a virtual
+environment to keep them separate from the dependency-free CLI:
 
 ```bash
 cd logsentry
 python3 -m venv .venv
-source .venv/bin/activate               # Windows: .venv\Scripts\activate
+source .venv/bin/activate       # Windows: .venv\Scripts\activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 streamlit run dashboard.py
 ```
 
-Open the printed URL (default `http://localhost:8501`), then upload a log or
-select a bundled training sample.
+Open the printed URL (default `http://localhost:8501`).
 
 ---
 
-## CLI usage
+## CLI Usage
 
 ```bash
-python3 logsentry.py /var/log/auth.log       # your own log (usually needs sudo)
+# Default analysis of the bundled sample
+python3 logsentry.py
+
+# Analyze a syslog-format log (auth.log has no year in its timestamps)
+python3 logsentry.py sample_syslog_auth.log --format syslog --year 2026
+
+# Tune detection thresholds
 python3 logsentry.py sample_auth.log --window-minutes 2 \
   --brute-force-threshold 5 --spray-threshold 8 \
   --distributed-threshold 8 --enumeration-threshold 4
-```
 
-### Week 2 demo — 5 failures in 2 minutes
+# Machine-readable JSON output
+python3 logsentry.py sample_syslog_auth.log --format syslog --year 2026 --json
 
-```bash
-python3 logsentry.py sample_auth.log --window-minutes 2 \
-  --brute-force-threshold 5 --spray-threshold 8 \
-  --distributed-threshold 8 --enumeration-threshold 4
-```
-
-```text
-[CRITICAL] BRUTE_FORCE  ip=192.168.1.15 user=admin
-  2025-01-15 14:15:10 | 5 signal(s) in 2 min — Repeated failures against one account from one source IP.
-```
-
-### Week 3 demo — Linux `auth.log` format, CSV + JSON alerts
-
-```bash
+# Export the full report as CSV (format inferred from the extension)
 python3 logsentry.py sample_syslog_auth.log --format syslog --year 2026 \
-  --window-minutes 2 --brute-force-threshold 5 --enumeration-threshold 4 \
+  --output report.csv
+
+# Write timestamped alert CSV + JSON into a directory
+python3 logsentry.py sample_syslog_auth.log --format syslog --year 2026 \
   --alerts-dir reports
+
+# Analyze a gzip-rotated log (or stream one through stdin)
+python3 logsentry.py /var/log/auth.log.2.gz
+zcat /var/log/auth.log.2.gz | python3 logsentry.py -
+
+# Follow a log continuously (like tail -f) and print alerts live
+python3 logsentry.py /var/log/auth.log --follow
 ```
 
-### Supported input
+### Supported input formats
 
 | `--format` | Example line |
 | --- | --- |
 | `project` | `2025-01-15 10:23:45 sshd[1234]: Failed password for user alice from 192.168.1.15` |
 | `syslog` | `Nov 29 10:14:01 demo-vm sshd[2201]: Failed password for root from 203.0.113.50 port 51101 ssh2` |
 | `rfc3339` | `2026-11-29T10:14:01.123456+00:00 demo-vm sshd[2201]: Failed password for root from 203.0.113.50 port 51101 ssh2` |
-| `auto` (default) | picks one of the above per line |
+| `auto` (default) | detects one of the above per line |
 
-### Options
+### Key options
 
 | Option | Meaning |
 | --- | --- |
-| `logfile` | Log file, `.gz` file, or `-` for stdin. Default: `sample_auth.log`. |
+| `logfile` | Log file, `.gz` file, or `-` for stdin (default: `sample_auth.log`). |
 | `--format auto\|project\|syslog\|rfc3339` | Input parser (default `auto`). |
 | `--year YEAR` | Year of the first line for syslog logs. |
 | `--window-minutes N` | Sliding window for every detector (default 15). |
@@ -217,116 +249,116 @@ python3 logsentry.py sample_syslog_auth.log --format syslog --year 2026 \
 | `--cooldown-minutes N` | Minimum time between repeat alerts for one profile (default: the window). |
 | `--user NAME` | Limit the user table to this user (repeatable). |
 | `--top-ips N` | Rows in the failed-IP ranking (default 5). |
-| `--no-user-report`, `--no-ip-report`, `--no-alerts` | Hide a section. |
-| `--color auto\|always\|never` | ANSI colours (`NO_COLOR` is honoured). |
 | `--json` | Print the full report as JSON. |
 | `--output FILE`, `--export-format json\|csv` | Save the full report. |
 | `--alerts-dir DIR` | Write `alerts.csv` and `alerts.json`. |
-| `--follow`, `--from-start`, `--poll-interval S` | Watch a file like `tail -f` and print alerts live. Handles rotation and truncation. |
+| `--follow`, `--from-start`, `--poll-interval S` | Watch a file like `tail -f` and print alerts live. |
 | `--verbose` | Print every parsed and skipped line to stderr. |
 
-> Breaking change from Week 2: the export format option is now `--export-format`;
-> `--format` selects the input parser.
-
 ---
 
-## Detection rules
-
-| Rule | Severity | Trigger |
-| --- | --- | --- |
-| `BRUTE_FORCE` | CRITICAL | N failures from one IP against one account inside the window. |
-| `PASSWORD_SPRAY` | HIGH | One IP fails against N different accounts. |
-| `DISTRIBUTED_ATTACK` | HIGH | One account receives failures from N different IPs. |
-| `USERNAME_ENUMERATION` | MEDIUM | One IP tries N different nonexistent usernames. |
-| `SUCCESS_AFTER_FAILURES` | HIGH | A success follows repeated failures for the same IP + account. |
-
-The same profile alerts again only after the cooldown, so a long attack gives one
-alert per period instead of thousands. sshd writes two lines for one attempt on an
-unknown account (`Invalid user X` and `Failed password for invalid user X`); they
-are merged so the attempt is counted once.
-
----
-
-## Dashboard usage
+## Dashboard Usage
 
 1. `streamlit run dashboard.py`
-2. Upload a `.log`/`.txt`/`.gz` file, or choose a bundled training sample.
-3. Adjust the sidebar (log format, syslog year, detection window, thresholds).
-4. Review the KPIs, timeline, detection analytics, IP intelligence, user
-   analytics and alerts explorer across the tabs.
-5. Open the **Incident** tab to view and download the generated Markdown report.
+2. Upload a `.log` / `.txt` / `.gz` file, or select a bundled synthetic sample.
+3. Adjust the sidebar: log format, syslog year, detection window and thresholds.
+4. Review the KPIs, then step through the tabs — Activity, Detection, IP
+   Intelligence, Users, Alerts and Incident.
+5. Export filtered/all alerts as CSV or JSON, and download the incident summary
+   as Markdown.
 
-The dashboard defaults are tuned so the bundled samples demonstrate every rule
-(window 15 min, brute-force 5, spray 6, distributed 6, enumeration 5, compromise 3);
-the engine's own CLI defaults are window 15 and brute-force 8.
+The dashboard defaults (15-minute window, brute-force threshold of 5) are tuned
+so the bundled samples demonstrate every detection rule; the CLI defaults are a
+15-minute window and a brute-force threshold of 8.
 
-### Sample logs
+---
+
+## Sample Data
+
+Two synthetic training datasets are bundled:
 
 - **`sample_syslog_auth.log`** — a compact syslog sample that exercises all five
-  detection rules (5 alerts). Recommended for the incident-summary walkthrough.
-- **`sample_auth.log`** — a reproducible 1,000-line project-format sample
-  (19 alerts under the demo defaults). Good for performance and stress checks.
+  detection rules. Recommended for a first walkthrough.
+- **`sample_auth.log`** — a reproducible 1,000-line project-format sample, useful
+  for stress and performance checks.
+
+Both use fictional usernames and documentation/private IP ranges only. They are
+**training data**, not records of real attacks, and are regenerated by
+`generate_sample_log.py`.
 
 ---
 
-## Incident report
-
-`INCIDENT.md` is a static example generated for `sample_syslog_auth.log`. The
-dashboard also generates a dataset-consistent incident summary on demand from
-whatever file is currently loaded — including scope, a chronological timeline,
-findings, impact, possible attack scenario, defensive recommendations, conclusion
-and analytical limitations. It never invents events, timestamps, IPs or
-compromise claims.
-
----
-
-## Tests
+## Testing
 
 ```bash
-python3 -m unittest -v
+python -m unittest -v
 ```
 
-Runs **109 tests**:
-
-- `test_logsentry.py` — parsing (all formats, hostile lines, year rollover),
-  de-duplication, every detection rule, cooldown, memory sweeping and caps,
-  exports, `--follow`, gzip/stdin, clean error messages.
-- `test_dashboard.py` — Week 4 integration (sample scenarios, timeline dedup).
-- `test_ip_classifier.py` — IPv4/IPv6 classification.
-- `test_timeline.py` — aggregation and the analyzer event callback.
-- `test_incident_report.py` — report consistency and safe escaping.
-- `test_dashboard_data.py` — validation, exports and accounting invariant.
+This runs the engine regression suite and the dashboard tests, covering parsing
+(all formats, hostile lines, year rollover), de-duplication, every detection
+rule, cooldown, memory sweeping and caps, exports, `--follow`, gzip/stdin, clean
+error messages, IP classification, timeline aggregation, upload validation and
+incident-report consistency.
 
 ---
 
-## Security & privacy
+## Security and Privacy
 
-The dashboard is itself a security tool, so it treats uploads as untrusted:
+LogSentry treats log input as untrusted:
 
-- **Input** — size, encoding, binary and gzip-bomb checks; no execution of content.
-- **Output** — CSV formula-injection neutralisation, terminal/control-character
-  stripping, no HTML rendering of raw log content.
-- **Privacy** — uploaded content is processed in memory only, never written to
-  disk by the dashboard, and never sent to any external service. Streamlit's cache
-  is keyed by content hash and is local to the process.
+- **Input validation** — file size, encoding, binary detection, corrupt-gzip and
+  decompression-bomb protection; uploaded content is never executed.
+- **Resource limits** — bounded detector memory and a hard upload cap.
+- **Output safety** — CSV cells are protected against spreadsheet formula
+  injection, and terminal control characters are neutralized.
+- **Local processing** — the dashboard processes uploads in memory and never
+  writes them to disk or sends them to any external service.
 
 ---
 
 ## Limitations
 
-- Log-based indicators **do not prove compromise**; a successful login after
-  failures is an event to investigate, not a confirmed breach.
-- No geolocation, ASN, reputation or threat-intelligence enrichment is used; IP
-  classification describes address type only, never intent.
-- Findings depend on the available logs and the configured thresholds.
-- The dashboard is a single-user, local prototype — not a multi-tenant SIEM.
+- Detection is **evidence-based**: an alert is an observed pattern, not proof of
+  compromise. A successful login after failures is an event to investigate, not a
+  confirmed breach.
+- IP classification describes an address's type (private, documentation, public,
+  loopback, …) only — it is **not** geolocation, reputation or threat
+  intelligence.
+- Real-world effectiveness depends on log completeness, correct time
+  synchronization and appropriately tuned thresholds.
+- LogSentry is a local monitoring prototype, not a multi-tenant enterprise SIEM.
 
 ---
 
-## Future improvements
+## Ethical Use
 
-- Live `--follow` mode in the dashboard (streaming tail).
-- Optional geo/ASN enrichment behind an explicit opt-in data source.
-- Scheduled scans and alerting integrations (email, webhooks, Slack).
-- Authentication and per-user workspaces.
-- Rule tuning profiles and a machine-learning anomaly baseline.
+Analyze only logs you own or are explicitly authorized to review. Do not commit
+real usernames, hostnames, public IP addresses, tokens or other personal data —
+replace identifying information with synthetic values (for example, the
+documentation ranges `203.0.113.0/24` and `198.51.100.0/24`) before sharing logs
+or findings.
+
+---
+
+## Project Structure
+
+```
+logsentry/
+├── logsentry.py                 # streaming detection engine (stdlib only)
+├── dashboard.py                 # Streamlit dashboard
+├── dashboard_components/        # dashboard UI sections
+├── dashboard_utils/             # pure logic (IP class, timeline, report, …)
+├── test_logsentry.py            # engine regression tests
+├── test_dashboard.py            # dashboard integration tests
+├── test_ip_classifier.py        # IP classification tests
+├── test_timeline.py             # timeline + event-callback tests
+├── test_incident_report.py      # incident-report tests
+├── test_dashboard_data.py       # validation / export / accounting tests
+├── generate_sample_log.py       # reproducible sample generator
+├── sample_auth.log              # 1,000-line synthetic sample
+├── sample_syslog_auth.log       # 5-scenario synthetic sample
+├── INCIDENT.md                  # example incident report
+├── docs/screenshots/            # dashboard screenshots
+├── requirements.txt             # dashboard dependencies
+└── .gitignore
+```

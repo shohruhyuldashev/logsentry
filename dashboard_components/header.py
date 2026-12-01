@@ -16,7 +16,7 @@ def render_brand() -> None:
           <div>
             <div style="font-size:1.6rem;font-weight:800;color:#e2e8f0;">LogSentry</div>
             <div style="color:#8b98b5;font-size:0.9rem;">
-              SSH Authentication Monitoring &middot; Security Analytics &middot; Week 4
+              SSH Authentication Monitoring &middot; Security Analytics
             </div>
           </div>
         </div>
